@@ -7,6 +7,13 @@ const GRAVITY := 18.0
 
 var hud_label: Label
 
+var mobile_up := false
+var mobile_down := false
+var mobile_left := false
+var mobile_right := false
+var mobile_jump := false
+
+
 func _ready() -> void:
     name = "Player"
     position = Vector3(0, 1.2, 0)
@@ -15,17 +22,22 @@ func _ready() -> void:
     create_world()
     create_camera()
     create_hud()
+    create_mobile_controls()
+
 
 func _physics_process(delta: float) -> void:
     var input_dir := Vector2.ZERO
 
-    if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+    if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP) or mobile_up:
         input_dir.y -= 1
-    if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+
+    if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or mobile_down:
         input_dir.y += 1
-    if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+
+    if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT) or mobile_left:
         input_dir.x -= 1
-    if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+
+    if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT) or mobile_right:
         input_dir.x += 1
 
     input_dir = input_dir.normalized()
@@ -35,13 +47,16 @@ func _physics_process(delta: float) -> void:
 
     if not is_on_floor():
         velocity.y -= GRAVITY * delta
-    elif Input.is_key_pressed(KEY_SPACE):
+    elif Input.is_key_pressed(KEY_SPACE) or mobile_jump:
         velocity.y = JUMP_SPEED
+
+    mobile_jump = false
 
     move_and_slide()
 
     if hud_label:
-        hud_label.text = "WW3: INFINITY  |  INFINITY CITY\nWASD / ARROWS: MOVE   SPACE: JUMP"
+        hud_label.text = "WW3: INFINITY | INFINITY CITY"
+
 
 func create_player() -> void:
     var body_mesh := MeshInstance3D.new()
@@ -64,6 +79,7 @@ func create_player() -> void:
     collision.shape = shape
     collision.position.y = 0.9
     add_child(collision)
+
 
 func create_world() -> void:
     var environment := WorldEnvironment.new()
@@ -105,6 +121,7 @@ func create_world() -> void:
 
     create_city()
 
+
 func create_city() -> void:
     for x in range(-3, 4):
         for z in range(-3, 4):
@@ -137,12 +154,14 @@ func create_city() -> void:
             collision.position.y = height / 2.0
             building.add_child(collision)
 
+
 func create_camera() -> void:
     var camera := Camera3D.new()
     camera.position = Vector3(0, 6, 10)
     camera.current = true
     add_child(camera)
     camera.look_at(Vector3(0, 1, 0), Vector3.UP)
+
 
 func create_hud() -> void:
     var canvas := CanvasLayer.new()
@@ -152,5 +171,50 @@ func create_hud() -> void:
     hud_label.position = Vector2(20, 20)
     hud_label.add_theme_font_size_override("font_size", 20)
     hud_label.add_theme_color_override("font_color", Color(0.2, 0.85, 1.0))
-    hud_label.text = "WW3: INFINITY  |  INFINITY CITY"
+    hud_label.text = "WW3: INFINITY | INFINITY CITY"
     canvas.add_child(hud_label)
+
+
+func create_mobile_controls() -> void:
+    var canvas := CanvasLayer.new()
+    add_child(canvas)
+
+    var controls := Control.new()
+    controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    canvas.add_child(controls)
+
+    add_mobile_button(controls, "UP", Vector2(110, 460), "up")
+    add_mobile_button(controls, "DOWN", Vector2(110, 580), "down")
+    add_mobile_button(controls, "LEFT", Vector2(0, 520), "left")
+    add_mobile_button(controls, "RIGHT", Vector2(220, 520), "right")
+    add_mobile_button(controls, "JUMP", Vector2(1080, 520), "jump")
+
+
+func add_mobile_button(parent: Control, button_text: String, button_position: Vector2, direction: String) -> void:
+    var button := Button.new()
+    button.text = button_text
+    button.position = button_position
+    button.size = Vector2(100, 90)
+    button.add_theme_font_size_override("font_size", 20)
+    parent.add_child(button)
+
+    if direction == "jump":
+        button.button_down.connect(press_mobile_jump)
+    else:
+        button.button_down.connect(set_mobile_direction.bind(direction, true))
+        button.button_up.connect(set_mobile_direction.bind(direction, false))
+
+
+func set_mobile_direction(direction: String, pressed: bool) -> void:
+    if direction == "up":
+        mobile_up = pressed
+    elif direction == "down":
+        mobile_down = pressed
+    elif direction == "left":
+        mobile_left = pressed
+    elif direction == "right":
+        mobile_right = pressed
+
+
+func press_mobile_jump() -> void:
+    mobile_jump = true
